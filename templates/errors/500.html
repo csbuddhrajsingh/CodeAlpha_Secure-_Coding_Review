@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>500 Internal Error — {{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+  <main class="auth-card error-card">
+    <div class="error-code">500</div>
+    <h1 class="mt-0">Unexpected Server Error</h1>
+    <p class="text-secondary">An internal error occurred. Sensitive details have been withheld for security.</p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary mt-2">Return to Dashboard</a>
+  </main>
+</body>
+</html>

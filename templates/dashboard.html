@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Security Dashboard{% endblock %}
+{% block page_title %}Security Dashboard{% endblock %}
+{% block page_subtitle %}Live database-backed vulnerability posture, coverage, project stats, and improvement trends{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('compare_scans') }}" class="btn btn-secondary btn-sm">Compare Scans</a>
+<a href="{{ url_for('upload') }}" class="btn btn-primary btn-sm">+ Upload Project</a>
+{% endblock %}
+
+{% block content %}
+{% if metrics.running_scans %}
+  {% for rs in metrics.running_scans %}
+  <section class="panel-card" data-scan-poll-url="{{ url_for('scan_status_api', scan_id=rs.id) }}" data-reload-on-done="1">
+    <div class="panel-header mb-1">
+      <h2 class="panel-title">Active Scan in Progress: {{ rs.project_name }} (#{{ rs.id }})</h2>
+      <span class="badge badge-low" data-scan-pct>{{ rs.progress_pct }}%</span>
+    </div>
+    <div class="progress-track mb-1">
+      <div class="progress-fill" style="width:{{ rs.progress_pct }}%;"></div>
+    </div>
+    <div class="actions-row" style="justify-content:space-between;">
+      <span class="text-secondary" style="font-size:12px;" data-scan-stage>{{ rs.current_stage }}</span>
+      <a href="{{ url_for('scan_results', scan_id=rs.id) }}" class="btn btn-outline btn-sm">Open Progress View</a>
+    </div>
+  </section>
+  {% endfor %}
+{% endif %}
+
+<div class="disclaimer-banner">
+  <strong>Indicative Metric Notice:</strong> {{ score_disclaimer }}
+</div>
+
+<div class="grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Projects Scanned</div>
+    <div class="kpi-value">{{ metrics.scanned_projects }}</div>
+    <div class="kpi-foot">{{ metrics.total_projects }} uploaded • {{ metrics.total_scans }} scan(s)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Findings</div>
+    <div class="kpi-value">{{ metrics.total_vulnerabilities }}</div>
+    <div class="kpi-foot">{{ metrics.total_duplicates }} duplicate(s) merged</div>
+  </div>
+  <div class="kpi-card kpi-critical">
+    <div class="kpi-label">Critical</div>
+    <div class="kpi-value text-danger">{{ metrics.severity.Critical }}</div>
+    <div class="kpi-foot">-{{ severity_weights.Critical[0] }} pts base (cap -{{ severity_weights.Critical[1] }})</div>
+  </div>
+  <div class="kpi-card kpi-high">
+    <div class="kpi-label">High</div>
+    <div class="kpi-value" style="color:#fb923c;">{{ metrics.severity.High }}</div>
+    <div class="kpi-foot">-{{ severity_weights.High[0] }} pts base (cap -{{ severity_weights.High[1] }})</div>
+  </div>
+  <div class="kpi-card kpi-medium">
+    <div class="kpi-label">Medium</div>
+    <div class="kpi-value" style="color:#facc15;">{{ metrics.severity.Medium }}</div>
+    <div class="kpi-foot">-{{ severity_weights.Medium[0] }} pts base (cap -{{ severity_weights.Medium[1] }})</div>
+  </div>
+  <div class="kpi-card kpi-good">
+    <div class="kpi-label">Scanner Coverage</div>
+    <div class="kpi-value" style="color:#34d399;">{{ metrics.avg_coverage }}%</div>
+    <div class="kpi-foot">Avg across latest scans</div>
+  </div>
+</div>
+
+<div class="grid-dashboard-top">
+  <section class="panel-card mb-0">
+    <div class="panel-header">
+      <h2 class="panel-title">Indicative Risk Score</h2>
+      <a href="{{ url_for('recommendations') }}#scoring" class="panel-hint">Formula</a>
+    </div>
+    <div class="gauge-wrap">
+      <div id="score-gauge"></div>
+      <div class="text-secondary mt-1" style="font-size:12px;">
+        Severity × Category × Coverage (0–100)
+      </div>
+    </div>
+  </section>
+
+  <section class="panel-card mb-0">
+    <div class="panel-header">
+      <h2 class="panel-title">Severity Distribution</h2>
+      <span class="panel-hint">Latest scan per project</span>
+    </div>
+    <div class="chart-container" id="severity-donut"></div>
+    <div class="chart-legend" id="severity-legend"></div>
+  </section>
+
+  <section class="panel-card mb-0">
+    <div class="panel-header">
+      <h2 class="panel-title">Top Vulnerability Categories</h2>
+      <span class="panel-hint">Live DB counts</span>
+    </div>
+    <div class="chart-container" id="category-chart"></div>
+  </section>
+</div>
+
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Vulnerability Lifecycle &amp; Triage Status</h2>
+    <span class="panel-hint">“Fixed” becomes Verified only after a rescan confirms removal</span>
+  </div>
+  <div class="status-grid">
+    <div class="status-tile">
+      <div class="status-tile-val text-danger">{{ metrics.status_counts['Open'] }}</div>
+      <div class="status-tile-lbl">Open</div>
+    </div>
+    <div class="status-tile">
+      <div class="status-tile-val" style="color:#facc15;">{{ metrics.status_counts['Pending Verification'] }}</div>
+      <div class="status-tile-lbl">Pending Verification</div>
+    </div>
+    <div class="status-tile">
+      <div class="status-tile-val text-success">{{ metrics.status_counts['Fixed (Verified)'] }}</div>
+      <div class="status-tile-lbl">Fixed (Verified)</div>
+    </div>
+    <div class="status-tile">
+      <div class="status-tile-val" style="color:#38bdf8;">{{ metrics.status_counts['Accepted Risk'] }}</div>
+      <div class="status-tile-lbl">Accepted Risk</div>
+    </div>
+    <div class="status-tile">
+      <div class="status-tile-val text-secondary">{{ metrics.status_counts['False Positive'] }}</div>
+      <div class="status-tile-lbl">False Positive</div>
+    </div>
+  </div>
+</section>
+
+<div class="grid-2-equal">
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title">Security Improvement Trend</h2>
+      <a href="{{ url_for('compare_scans') }}" class="btn btn-outline btn-sm">Compare Two Scans</a>
+    </div>
+    <div class="chart-container" id="trend-chart"></div>
+  </section>
+
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title">Scanner Environment Status</h2>
+      <a href="{{ url_for('reports') }}" class="panel-hint">Diagnostics</a>
+    </div>
+    {% for tool in scanner_health %}
+    <div class="tool-row">
+      <div>
+        <div class="tool-name">{{ tool.name }}</div>
+        <div class="tool-desc">{{ tool.purpose }}</div>
+      </div>
+      {% if tool.available == 'yes' %}
+        <span class="badge badge-ok">Ready</span>
+      {% else %}
+        <span class="badge badge-warn" title="{{ tool.install_cmd }}">Not Installed</span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Project-Wise Security Statistics</h2>
+    <a href="{{ url_for('projects') }}" class="btn btn-secondary btn-sm">Manage Projects</a>
+  </div>
+  {% if metrics.project_stats %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Project</th>
+          <th>Score</th>
+          <th>Coverage</th>
+          <th>Total Findings</th>
+          <th>Open</th>
+          <th>Triaged</th>
+          <th>Scans</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in metrics.project_stats %}
+        <tr>
+          <td><strong>{{ p.name }}</strong></td>
+          <td>
+            {% if p.latest_scan_id %}
+              <span class="score-pill {{ p.latest_score|score_class }}">{{ p.latest_score }}/100</span>
+            {% else %}
+              <span class="badge badge-neutral">Pending</span>
+            {% endif %}
+          </td>
+          <td>{% if p.latest_scan_id %}{{ p.latest_coverage_pct }}%{% else %}—{% endif %}</td>
+          <td>{% if p.latest_scan_id %}{{ p.latest_total_findings }}{% else %}—{% endif %}</td>
+          <td>{% if p.latest_scan_id %}<span class="badge badge-critical">{{ p.open_count }}</span>{% else %}—{% endif %}</td>
+          <td>{% if p.latest_scan_id %}<span class="badge badge-neutral">{{ p.triaged_count }}</span>{% else %}—{% endif %}</td>
+          <td>{{ p.scan_count }}</td>
+          <td>
+            {% if p.latest_scan_id %}
+              <a href="{{ url_for('scan_results', scan_id=p.latest_scan_id) }}" class="btn btn-outline btn-sm">View</a>
+            {% else %}
+              <a href="{{ url_for('projects') }}" class="btn btn-primary btn-sm">Scan</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No projects yet</h3>
+    <p>Upload a Python source file or ZIP archive to see live project-wise security statistics.</p>
+    <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Project</a>
+  </div>
+  {% endif %}
+</section>
+
+<script type="application/json" id="dashboard-chart-data">{{ chart_payload|safe }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}

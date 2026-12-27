@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Compare Scans{% endblock %}
+{% block page_title %}Historical Scan Comparison{% endblock %}
+{% block page_subtitle %}Diff two scans by finding fingerprint to verify resolved issues and catch regressions{% endblock %}
+
+{% block content %}
+<section class="panel-card">
+  <form method="get" action="{{ url_for('compare_scans') }}" class="compare-bar">
+    <div>
+      <label class="form-label" for="base">Baseline Scan (Older)</label>
+      <select class="form-select" name="base" id="base" required>
+        {% for s in scans %}
+          <option value="{{ s.id }}" {% if base_id == s.id %}selected{% endif %}>
+            #{{ s.id }} — {{ s.project_name }} (Score {{ s.security_score }}, {{ s.total_findings }} findings, {{ s.completed_at[:10] }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="target">Target Scan (Newer)</label>
+      <select class="form-select" name="target" id="target" required>
+        {% for s in scans %}
+          <option value="{{ s.id }}" {% if target_id == s.id %}selected{% endif %}>
+            #{{ s.id }} — {{ s.project_name }} (Score {{ s.security_score }}, {{ s.total_findings }} findings, {{ s.completed_at[:10] }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Compare</button>
+  </form>
+</section>
+
+{% if comparison %}
+<div class="grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Score Change</div>
+    <div class="kpi-value {% if comparison.score_delta > 0 %}delta-pos{% elif comparison.score_delta < 0 %}delta-neg{% else %}delta-zero{% endif %}">
+      {% if comparison.score_delta > 0 %}+{% endif %}{{ comparison.score_delta }}
+    </div>
+    <div class="kpi-foot">{{ comparison.base_scan.security_score }} → {{ comparison.target_scan.security_score }}</div>
+  </div>
+  <div class="kpi-card kpi-good">
+    <div class="kpi-label">Resolved / Verified</div>
+    <div class="kpi-value text-success">{{ comparison.resolved_findings|length }}</div>
+    <div class="kpi-foot">Present in base, absent in target</div>
+  </div>
+  <div class="kpi-card kpi-critical">
+    <div class="kpi-label">New Findings</div>
+    <div class="kpi-value text-danger">{{ comparison.new_findings|length }}</div>
+    <div class="kpi-foot">Introduced in target scan</div>
+  </div>
+  <div class="kpi-card kpi-medium">
+    <div class="kpi-label">Persisting</div>
+    <div class="kpi-value" style="color:#facc15;">{{ comparison.persisting_findings|length }}</div>
+    <div class="kpi-foot">Still present in both scans</div>
+  </div>
+  <div class="kpi-card kpi-low">
+    <div class="kpi-label">Coverage Delta</div>
+    <div class="kpi-value" style="color:#38bdf8;">{% if comparison.coverage_delta > 0 %}+{% endif %}{{ comparison.coverage_delta }}%</div>
+    <div class="kpi-foot">{{ comparison.base_scan.coverage_pct }}% → {{ comparison.target_scan.coverage_pct }}%</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title text-success">Resolved / Verified Absent ({{ comparison.resolved_findings|length }})</h2>
+    </div>
+    {% if comparison.resolved_findings %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead><tr><th>Severity</th><th>Finding</th><th>Location</th></tr></thead>
+        <tbody>
+          {% for f in comparison.resolved_findings %}
+          <tr>
+            <td><span class="badge badge-{{ f.severity|lower }}">{{ f.severity }}</span></td>
+            <td><strong>{{ f.title }}</strong><div class="text-muted" style="font-size:11px;">{{ f.category }}</div></td>
+            <td><span class="mono-path">{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">No findings were resolved between these two scans.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title text-danger">New Findings ({{ comparison.new_findings|length }})</h2>
+    </div>
+    {% if comparison.new_findings %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead><tr><th>Severity</th><th>Finding</th><th>Location</th></tr></thead>
+        <tbody>
+          {% for f in comparison.new_findings %}
+          <tr>
+            <td><span class="badge badge-{{ f.severity|lower }}">{{ f.severity }}</span></td>
+            <td><strong>{{ f.title }}</strong><div class="text-muted" style="font-size:11px;">{{ f.category }}</div></td>
+            <td><span class="mono-path">{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-success mb-0">No new vulnerabilities introduced in the target scan.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel-card">
+  <h2 class="panel-title mt-0 mb-2">Persisting Findings ({{ comparison.persisting_findings|length }})</h2>
+  {% if comparison.persisting_findings %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Severity</th><th>Status</th><th>Finding</th><th>Category</th><th>Location</th></tr></thead>
+      <tbody>
+        {% for f in comparison.persisting_findings %}
+        <tr>
+          <td><span class="badge badge-{{ f.severity|lower }}">{{ f.severity }}</span></td>
+          <td><span class="badge {{ f.status|status_badge }}">{{ f.status }}</span></td>
+          <td><strong>{{ f.title }}</strong></td>
+          <td class="text-secondary">{{ f.category }}</td>
+          <td><span class="mono-path">{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted mb-0">Zero findings carried over between the selected scans.</p>
+  {% endif %}
+</section>
+{% elif scans|length < 2 %}
+<section class="panel-card">
+  <div class="empty-state">
+    <h3>At least two completed scans are needed</h3>
+    <p>Upload and scan a project (or rescan after fixing issues) to compare reports side-by-side.</p>
+    <a href="{{ url_for('projects') }}" class="btn btn-primary">Go to Projects</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

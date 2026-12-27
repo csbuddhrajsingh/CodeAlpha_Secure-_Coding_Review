@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — {{ app_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="SentinelAudit logo">
+      <h1>{{ app_name }}</h1>
+      <p>Automated Code Security Audit &amp; Vulnerability Detection</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}" role="alert">
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_target }}">
+
+      <div class="form-group">
+        <label class="form-label" for="username">Username</label>
+        <input class="form-control" type="text" id="username" name="username" value="{{ username }}" required autofocus autocomplete="username" maxlength="32" placeholder="analyst_user">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" type="password" id="password" name="password" required autocomplete="current-password" maxlength="128" placeholder="••••••••••">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg mt-2">Sign In Securely</button>
+    </form>
+
+    <div class="auth-foot">
+      New to {{ app_name }}? <a href="{{ url_for('auth.register') }}">Create an account</a>
+    </div>
+    <p class="text-muted mt-2 mb-0" style="text-align:center;font-size:11px;">
+      Protected with Argon2id hashing, CSRF tokens &amp; brute-force lockout
+    </p>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

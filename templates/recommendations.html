@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Security Recommendations{% endblock %}
+{% block page_title %}Security Recommendations &amp; Methodology{% endblock %}
+{% block page_subtitle %}Secure coding patterns, documented scoring formula, and limitations of static analysis{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  {% for rec in recommendations %}
+  <section class="panel-card mb-0">
+    <div class="panel-header">
+      <h2 class="panel-title">{{ rec.title }}</h2>
+      <span class="badge badge-{{ rec.priority|lower }}">{{ rec.priority }}</span>
+    </div>
+    <p class="text-secondary mt-0 mb-2">{{ rec.summary }}</p>
+    <div class="text-muted mb-1" style="font-size:11px;font-weight:700;text-transform:uppercase;">Insecure Pattern</div>
+    <pre class="code-block code-bad mb-2">{{ rec.bad_example }}</pre>
+    <div class="text-muted mb-1" style="font-size:11px;font-weight:700;text-transform:uppercase;">Recommended Secure Pattern</div>
+    <pre class="code-block code-good">{{ rec.good_example }}</pre>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="panel-card mt-3" id="scoring">
+  <div class="panel-header">
+    <h2 class="panel-title">Security Score Methodology (0–100)</h2>
+    <span class="badge badge-info">Transparent Formula</span>
+  </div>
+  <p class="text-secondary mt-0">
+    Every scan begins at a baseline of <strong>100 points</strong>. Deductions are applied per normalized severity tier,
+    with per-tier caps so repeated findings from a single rule do not completely obscure other risk categories.
+  </p>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Deduction per Finding</th>
+          <th>Maximum Tier Deduction</th>
+          <th>Risk Band</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sev, pair in severity_weights.items() %}
+        <tr>
+          <td><span class="badge badge-{{ sev|lower }}">{{ sev }}</span></td>
+          <td>-{{ pair[0] }} points</td>
+          <td>-{{ pair[1] }} points</td>
+          <td class="text-secondary">
+            {% if sev == 'Critical' %}Immediate remediation required
+            {% elif sev == 'High' %}Remediate before release
+            {% elif sev == 'Medium' %}Fix in upcoming sprint
+            {% elif sev == 'Low' %}Hardening improvement
+            {% else %}Awareness &amp; defense-in-depth{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="disclaimer-banner mt-2 mb-0">
+    <strong>Indicative Metric Notice:</strong> {{ score_disclaimer }}
+  </div>
+  <h3 class="panel-title mt-3 mb-1">Category Risk Multipliers</h3>
+  <div class="detail-meta-grid">
+    {% for cat, mult in category_multipliers.items() %}
+    <div class="meta-box">
+      <div class="meta-box-label">{{ cat }}</div>
+      <div class="meta-box-value text-cyan">{{ "%.2f"|format(mult) }}×</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="form-text mt-2">
+    Grades: <strong>90–100</strong> A (Low Risk) • <strong>75–89</strong> B (Moderate Risk) • <strong>55–74</strong> C (Elevated Risk) • <strong>30–54</strong> D (High Risk) • <strong>0–29</strong> F (Critical Risk).
+  </div>
+</section>
+
+<div class="grid-2 mt-3">
+  <section class="panel-card mb-0">
+    <h2 class="panel-title mt-0 mb-2">Limitations of Automated Static Analysis</h2>
+    <p class="text-secondary mt-0">
+      No automated scanner can detect every vulnerability. Treat scan results as one essential layer alongside manual review and dynamic testing:
+    </p>
+    {% for lim in limitations %}
+    <div class="meta-box mb-2">
+      <strong>{{ lim.title }}</strong>
+      <div class="text-secondary mt-1" style="font-size:12.5px;">{{ lim.detail }}</div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <section class="panel-card mb-0">
+    <h2 class="panel-title mt-0 mb-2">Manual Security Review Checklist</h2>
+    <p class="text-secondary mt-0">
+      Perform these human checks prior to releasing security-sensitive applications:
+    </p>
+    <ul class="checklist">
+      {% for item in manual_checklist %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

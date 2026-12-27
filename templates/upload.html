@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Upload Project{% endblock %}
+{% block page_title %}Upload Source Code Project{% endblock %}
+{% block page_subtitle %}Safely ingest Python source files or ZIP archives for static analysis (code is never executed){% endblock %}
+
+{% block content %}
+<div class="grid-2-equal">
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title">Project Upload</h2>
+      <span class="badge badge-ok">Sandboxed Ingestion</span>
+    </div>
+
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" data-disable-on-submit>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label" for="project_name">Project Name</label>
+        <input class="form-control" type="text" id="project_name" name="project_name" value="{{ project_name }}" required minlength="2" maxlength="80" placeholder="e.g. Flask Billing Service">
+        <div class="form-text">2–80 characters; letters, digits, spaces, <code>_</code>, <code>.</code>, and <code>-</code> allowed.</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="description">Description (optional)</label>
+        <textarea class="form-control" id="description" name="description" maxlength="400" placeholder="Briefly note the scope, API endpoints, or audit focus...">{{ description }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="source_file">Source File or ZIP Archive</label>
+        <div class="dropzone" id="upload-dropzone" tabindex="0" role="button" aria-label="Select or drop a Python file or ZIP archive">
+          <svg class="dropzone-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div><strong>Click to browse</strong> or drag and drop your file here</div>
+          <div class="text-muted mt-1" style="font-size:12px;">Supports <code>.py</code>, <code>.pyw</code>, <code>requirements.txt</code>, or <code>.zip</code> project archives (max 10 MB)</div>
+          <div class="file-selected-name" id="selected-file-label"></div>
+          <input type="file" id="source_file" name="source_file" accept=".py,.pyw,.txt,.cfg,.ini,.toml,.zip" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-check">
+          <input type="checkbox" name="auto_scan" checked>
+          <span>Automatically run security audit immediately after upload</span>
+        </label>
+      </div>
+
+      <div class="actions-row mt-3">
+        <button type="submit" class="btn btn-primary btn-lg" data-loading-text="Validating &amp; Scanning...">Upload &amp; Audit Project</button>
+        <a href="{{ url_for('projects') }}" class="btn btn-secondary btn-lg">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel-card">
+    <h2 class="panel-title mt-0 mb-2">Upload Security Guardrails</h2>
+    <p class="text-secondary mt-0">
+      Uploaded code is treated as untrusted data. SentinelAudit enforces strict containment before any scanner inspects your files:
+    </p>
+    <ul class="checklist">
+      <li><strong>No Code Execution:</strong> Uploaded Python scripts and packages are never imported, executed, or installed.</li>
+      <li><strong>ZIP Slip Prevention:</strong> Every archive entry is canonically resolved and rejected if it traverses outside the isolated project directory.</li>
+      <li><strong>ZIP Bomb Protection:</strong> Enforces per-file size (2 MB), total extracted size (30 MB), file count (250), and compression-ratio limits.</li>
+      <li><strong>Symlink &amp; Binary Rejection:</strong> Symlinks, FIFOs, devices, encrypted archives, and binary executables are blocked automatically.</li>
+      <li><strong>Restrictive Permissions:</strong> Extracted files are stored non-executable (<code>0600</code>) inside owner-scoped UUID directories (<code>0700</code>).</li>
+      <li><strong>Integrity Hashing:</strong> SHA-256 digest is recorded for every uploaded artifact to support audit traceability.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

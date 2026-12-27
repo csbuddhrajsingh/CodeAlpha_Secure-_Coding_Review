@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Project Management{% endblock %}
+{% block page_title %}Project Management{% endblock %}
+{% block page_subtitle %}Manage your uploaded codebases, trigger fresh security scans, or delete projects securely{% endblock %}
+
+{% block content %}
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Your Projects ({{ projects|length }})</h2>
+    <div class="actions-row">
+      <input type="search" id="table-quick-filter" data-target="projects-table" class="form-control" style="width:230px;padding:6px 11px;" placeholder="Search projects...">
+      <a href="{{ url_for('upload') }}" class="btn btn-primary btn-sm">+ Upload Project</a>
+    </div>
+  </div>
+
+  {% if projects %}
+  <div class="table-responsive">
+    <table class="data-table" id="projects-table">
+      <thead>
+        <tr>
+          <th>Project Name</th>
+          <th>Artifact</th>
+          <th>Files / Size</th>
+          <th>Upload Date (UTC)</th>
+          <th>Latest Score</th>
+          <th>Vulnerabilities</th>
+          <th>Scans</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in projects %}
+        <tr>
+          <td>
+            <strong>{{ p.name }}</strong>
+            {% if p.description %}
+              <div class="text-muted" style="font-size:11.5px;">{{ p.description[:60] }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <span class="mono-path">{{ p.original_filename }}</span>
+            <div class="text-muted" style="font-size:11px;">{{ p.language }} • SHA-256: {{ p.sha256_digest[:12] }}…</div>
+          </td>
+          <td>{{ p.file_count }} file(s)<div class="text-muted" style="font-size:11px;">{{ p.total_size_bytes|filesize }}</div></td>
+          <td class="text-secondary">{{ p.created_at|short_dt }}</td>
+          <td>
+            {% if p.latest_scan_id %}
+              <span class="score-pill {{ p.latest_score|score_class }}">{{ p.latest_score }}/100</span>
+            {% else %}
+              <span class="badge badge-neutral">Not Scanned</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.latest_scan_id %}
+              <strong>{{ p.latest_total_findings }}</strong>
+              <span class="text-muted" style="font-size:11.5px;">({{ p.latest_critical }}C / {{ p.latest_high }}H)</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>{{ p.scan_count }}</td>
+          <td>
+            <div class="actions-row">
+              <form method="post" action="{{ url_for('trigger_scan', project_id=p.id) }}" class="inline-form" data-disable-on-submit>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Scanning...">Scan Project</button>
+              </form>
+              {% if p.latest_scan_id %}
+                <a href="{{ url_for('scan_results', scan_id=p.latest_scan_id) }}" class="btn btn-outline btn-sm">Results</a>
+              {% endif %}
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                data-delete-url="{{ url_for('delete_project', project_id=p.id) }}"
+                data-project-name="{{ p.name }}">
+                Delete
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No projects uploaded yet</h3>
+    <p>Upload a Python file or ZIP project archive to manage and scan it here.</p>
+    <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Project</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

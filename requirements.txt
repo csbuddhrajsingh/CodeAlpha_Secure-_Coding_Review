@@ -1,0 +1,25 @@
+# Core Web Framework
+Flask>=3.1.0,<4.0.0
+Werkzeug>=3.1.0,<4.0.0
+itsdangerous>=2.2.0,<3.0.0
+Jinja2>=3.1.4,<4.0.0
+MarkupSafe>=2.1.5,<4.0.0
+
+# Password Hashing (Argon2id primary, bcrypt fallback)
+argon2-cffi>=21.1.0
+bcrypt>=4.1.0
+
+# Security Scanners (recommended external CLI tools)
+bandit>=1.7.10
+semgrep>=1.95.0
+pip-audit>=2.7.3
+
+# PDF Report Generation (optional; pure-Python PDF 1.4 fallback is built in)
+reportlab>=4.2.5
+
+# Parsing & Utilities
+packaging>=24.0
+PyYAML>=6.0.2
+
+# Testing
+pytest>=8.3.0

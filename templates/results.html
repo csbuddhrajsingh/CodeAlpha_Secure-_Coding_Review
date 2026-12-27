@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Scan Results #{{ scan.id }}{% endblock %}
+{% block page_title %}Security Scan Results — {{ scan.project_name }}{% endblock %}
+{% block page_subtitle %}Scan #{{ scan.id }} • Status: {{ scan.status|title }} • Completed {{ scan.completed_at|short_dt }} • Duration {{ scan.duration_ms }} ms{% endblock %}
+
+{% block topbar_actions %}
+{% if scan.status != 'running' %}
+<a href="{{ url_for('compare_scans', target=scan.id) }}" class="btn btn-outline btn-sm">Compare</a>
+<a href="{{ url_for('export_scan_json', scan_id=scan.id) }}" class="btn btn-secondary btn-sm">Export JSON</a>
+<a href="{{ url_for('download_report', scan_id=scan.id) }}" class="btn btn-primary btn-sm">Download PDF</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if scan.status == 'running' %}
+<section class="panel-card" data-scan-poll-url="{{ url_for('scan_status_api', scan_id=scan.id) }}" data-reload-on-done="1">
+  <div class="panel-header">
+    <h2 class="panel-title">Security Audit Running...</h2>
+    <span class="badge badge-low" data-scan-pct>{{ scan.progress_pct }}%</span>
+  </div>
+  <div class="progress-track mb-2">
+    <div class="progress-fill" style="width:{{ scan.progress_pct }}%;"></div>
+  </div>
+  <p class="text-secondary mt-0 mb-0">
+    Current stage: <strong data-scan-stage>{{ scan.current_stage }}</strong>.
+    This page refreshes automatically when Bandit, Semgrep, and pip-audit finish.
+  </p>
+</section>
+{% elif scan.status == 'error' %}
+<div class="alert alert-danger">
+  <span><strong>Scan Failed:</strong> {{ scan.error_message or 'An unexpected scanner error occurred.' }}</span>
+</div>
+{% else %}
+
+<div class="disclaimer-banner">
+  <strong>Indicative Metric Notice:</strong> {{ score_disclaimer }}
+  {% if scoring_details.coverage_note %} • <em>{{ scoring_details.coverage_note }}</em>{% endif %}
+</div>
+
+<div class="grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Indicative Score</div>
+    <div class="kpi-value">{{ scan.security_score }}<span style="font-size:15px;color:var(--text-muted);">/100</span></div>
+    <div class="kpi-foot">{{ scan.risk_rating }}</div>
+  </div>
+  <div class="kpi-card kpi-good">
+    <div class="kpi-label">Scan Coverage</div>
+    <div class="kpi-value" style="color:#34d399;">{{ scan.coverage_pct }}%</div>
+    <div class="kpi-foot">{{ scan.duplicate_count }} duplicate(s) merged</div>
+  </div>
+  <div class="kpi-card kpi-critical">
+    <div class="kpi-label">Critical</div>
+    <div class="kpi-value text-danger">{{ scan.critical_count }}</div>
+  </div>
+  <div class="kpi-card kpi-high">
+    <div class="kpi-label">High</div>
+    <div class="kpi-value" style="color:#fb923c;">{{ scan.high_count }}</div>
+  </div>
+  <div class="kpi-card kpi-medium">
+    <div class="kpi-label">Medium</div>
+    <div class="kpi-value" style="color:#facc15;">{{ scan.medium_count }}</div>
+  </div>
+  <div class="kpi-card kpi-low">
+    <div class="kpi-label">Low / Info</div>
+    <div class="kpi-value" style="color:#38bdf8;">{{ scan.low_count + scan.info_count }}</div>
+  </div>
+</div>
+
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Analyzer Execution Summary</h2>
+    <span class="panel-hint">Explicit status per integrated tool</span>
+  </div>
+  <div class="grid-2">
+    {% for tool_name, info in tools_summary.items() %}
+    <div class="meta-box">
+      <div class="actions-row" style="justify-content:space-between;">
+        <strong>{{ tool_name }}</strong>
+        <span class="badge badge-{{ info.status }}">{{ info.status.replace('_', ' ') }}</span>
+      </div>
+      <div class="text-secondary mt-1" style="font-size:12px;">{{ info.message }}</div>
+      <div class="text-muted mt-1" style="font-size:11px;">Findings: {{ info.finding_count }} • Duration: {{ info.duration_ms }} ms</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Detected Vulnerabilities ({{ findings|length }}{% if findings|length != total_unfiltered %} of {{ total_unfiltered }}{% endif %})</h2>
+    <a href="{{ url_for('scan_results', scan_id=scan.id) }}" class="panel-hint">Reset Filters</a>
+  </div>
+
+  <form method="get" action="{{ url_for('scan_results', scan_id=scan.id) }}" class="filter-bar-5">
+    <input type="search" name="q" class="form-control" value="{{ filters.q }}" placeholder="Search title, file, CWE, package...">
+    <select name="severity" class="form-select">
+      <option value="">All Severities</option>
+      {% for sev in severity_order %}
+        <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+      {% endfor %}
+    </select>
+    <select name="category" class="form-select">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <select name="scanner" class="form-select">
+      <option value="">All Scanners</option>
+      {% for sc in scanner_options %}
+        <option value="{{ sc }}" {% if filters.scanner == sc %}selected{% endif %}>{{ sc }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="form-select">
+      <option value="">All Statuses</option>
+      {% for st in status_options %}
+        <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-outline">Apply</button>
+  </form>
+
+  {% if findings %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Status</th>
+          <th>Vulnerability</th>
+          <th>Category</th>
+          <th>Location</th>
+          <th>Detected By</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in findings %}
+        <tr>
+          <td><span class="badge badge-{{ f.severity|lower }}">{{ f.severity }}</span></td>
+          <td><span class="badge {{ f.status|status_badge }}">{{ f.status }}</span></td>
+          <td>
+            <strong>{{ f.title }}</strong>
+            {% if f.package_name %}
+              <div class="text-muted" style="font-size:11.5px;">Package: <code>{{ f.package_name }}=={{ f.installed_version }}</code>{% if f.fixed_version %} → Fix: <code>{{ f.fixed_version }}</code>{% endif %}</div>
+            {% endif %}
+          </td>
+          <td class="text-secondary">{{ f.category }}</td>
+          <td><span class="mono-path">{{ f.file_path }}</span>{% if f.line_number %}<span class="text-muted">:{{ f.line_number }}</span>{% endif %}</td>
+          <td>
+            <span class="badge badge-neutral">{{ f.scanner }}</span>
+            {% if f.also_detected_by %}
+              <div class="text-muted" style="font-size:10.5px;margin-top:2px;">+ {{ f.also_detected_by }}</div>
+            {% endif %}
+          </td>
+          <td><a href="{{ url_for('vulnerability_detail', finding_id=f.id) }}" class="btn btn-outline btn-sm">Inspect</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No matching findings</h3>
+    <p>{% if total_unfiltered == 0 %}Automated analyzers reported zero vulnerabilities for this scan. Complete manual security review before production release.{% else %}No findings match your current search or filter criteria.{% endif %}</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

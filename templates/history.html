@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Audit History{% endblock %}
+{% block page_title %}Audit History{% endblock %}
+{% block page_subtitle %}Complete timeline of every automated security audit executed under your account{% endblock %}
+
+{% block content %}
+<section class="panel-card">
+  <div class="panel-header">
+    <h2 class="panel-title">Historical Scans ({{ scans|length }})</h2>
+    <input type="search" id="table-quick-filter" data-target="history-table" class="form-control" style="width:240px;padding:6px 11px;" placeholder="Filter by project or rating...">
+  </div>
+
+  {% if scans %}
+  <div class="table-responsive">
+    <table class="data-table" id="history-table">
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Project</th>
+          <th>Status</th>
+          <th>Score</th>
+          <th>Coverage</th>
+          <th>Total</th>
+          <th>C / H / M / L / I</th>
+          <th>Duration</th>
+          <th>Completed (UTC)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in scans %}
+        <tr>
+          <td><span class="mono-path">#{{ s.id }}</span></td>
+          <td><strong>{{ s.project_name }}</strong></td>
+          <td><span class="badge {% if s.status == 'completed' %}badge-ok{% elif s.status == 'running' %}badge-low{% else %}badge-warn{% endif %}">{{ s.status }}</span></td>
+          <td><span class="score-pill {{ s.security_score|score_class }}">{{ s.security_score }}/100</span></td>
+          <td>{{ s.coverage_pct }}%</td>
+          <td>{{ s.total_findings }}</td>
+          <td>
+            <span class="badge badge-critical">{{ s.critical_count }}</span>
+            <span class="badge badge-high">{{ s.high_count }}</span>
+            <span class="badge badge-medium">{{ s.medium_count }}</span>
+            <span class="badge badge-low">{{ s.low_count }}</span>
+            <span class="badge badge-info">{{ s.info_count }}</span>
+          </td>
+          <td class="text-secondary">{{ s.duration_ms }} ms</td>
+          <td class="text-secondary">{{ s.completed_at|short_dt }}</td>
+          <td>
+            <div class="actions-row">
+              <a href="{{ url_for('scan_results', scan_id=s.id) }}" class="btn btn-outline btn-sm">Results</a>
+              <a href="{{ url_for('download_report', scan_id=s.id) }}" class="btn btn-secondary btn-sm">PDF</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No scan history recorded</h3>
+    <p>Upload a project and run a scan to build your audit timeline.</p>
+    <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Project</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

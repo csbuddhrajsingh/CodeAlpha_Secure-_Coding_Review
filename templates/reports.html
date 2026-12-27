@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}PDF Reports{% endblock %}
+{% block page_title %}Security Audit Reports &amp; Tool Health{% endblock %}
+{% block page_subtitle %}Download executive-ready PDF audit reports and verify installed scanning engines{% endblock %}
+
+{% block content %}
+<div class="grid-2-equal">
+  <section class="panel-card">
+    <div class="panel-header">
+      <h2 class="panel-title">Downloadable Audit Reports</h2>
+      <span class="badge badge-ok">PDF Engine: {{ pdf_engine }}</span>
+    </div>
+    {% if scans %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Scan</th>
+            <th>Project</th>
+            <th>Score</th>
+            <th>Findings</th>
+            <th>Date (UTC)</th>
+            <th>Export</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in scans %}
+          <tr>
+            <td><span class="mono-path">#{{ s.id }}</span></td>
+            <td><strong>{{ s.project_name }}</strong></td>
+            <td><span class="score-pill {{ s.security_score|score_class }}">{{ s.security_score }}/100</span></td>
+            <td>{{ s.total_findings }}</td>
+            <td class="text-secondary">{{ s.completed_at|short_dt }}</td>
+            <td>
+              <div class="actions-row">
+                <a href="{{ url_for('download_report', scan_id=s.id) }}" class="btn btn-primary btn-sm">Download PDF</a>
+                <a href="{{ url_for('export_scan_json', scan_id=s.id) }}" class="btn btn-secondary btn-sm">JSON</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No reports available yet</h3>
+      <p>Complete at least one security scan to generate downloadable PDF reports.</p>
+      <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Project</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel-card">
+    <h2 class="panel-title mt-0 mb-2">Integrated Scanner Diagnostics</h2>
+    {% for tool in scanner_health %}
+    <div class="meta-box mb-2">
+      <div class="actions-row" style="justify-content:space-between;">
+        <strong>{{ tool.name }}</strong>
+        {% if tool.available == 'yes' %}
+          <span class="badge badge-ok">Installed</span>
+        {% else %}
+          <span class="badge badge-warn">Not Installed</span>
+        {% endif %}
+      </div>
+      <div class="text-secondary mt-1" style="font-size:12px;">{{ tool.purpose }}</div>
+      {% if tool.available == 'yes' %}
+        <div class="text-muted mt-1" style="font-size:11px;">Path: <code>{{ tool.path }}</code></div>
+      {% else %}
+        <div class="text-muted mt-1" style="font-size:11px;">Install: <code>{{ tool.install_cmd }}</code></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="alert alert-info mt-2 mb-0">
+      <div>
+        Every generated PDF includes all 11 audit sections: project info, audit date, language, tools used, total &amp; severity breakdown chart, detailed findings, affected files/lines, recommendations, remediation steps, limitations, and final conclusion.
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
